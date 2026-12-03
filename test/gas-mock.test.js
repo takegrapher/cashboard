@@ -4,6 +4,7 @@ var src = path.join(__dirname, '..', 'src');
 
 function makeSheet(name) {
   var cells = {}; // 'r,c' -> value
+  var notes = {}; // 'r,c' -> note
   var sh = {
     name: name, maxRows: 1000, maxCols: 30, charts: [],
     getName: function () { return name; },
@@ -17,6 +18,9 @@ function makeSheet(name) {
       var next = {};
       Object.keys(cells).forEach(function (k) { var p = k.split(','), rr = +p[0]; if (rr >= r && rr < r + n) return; next[(rr >= r + n ? rr - n : rr) + ',' + p[1]] = cells[k]; });
       cells = next;
+      var nn = {};
+      Object.keys(notes).forEach(function (k) { var p = k.split(','), rr = +p[0]; if (rr >= r && rr < r + n) return; nn[(rr >= r + n ? rr - n : rr) + ',' + p[1]] = notes[k]; });
+      notes = nn;
       this.maxRows -= n;
       this.groups = []; this.checkboxes = []; this.merges = [];
     },
@@ -46,6 +50,10 @@ function makeSheet(name) {
       };
       ['setNumberFormat', 'setNumberFormats', 'setBackgrounds', 'setBackground', 'setFontWeights', 'setFontWeight', 'setFontColor', 'setFontColors',
         'setHorizontalAlignment', 'setVerticalAlignment', 'setBorder', 'insertCheckboxes', 'breakApart', 'setVerticalText', 'setFontSize', 'setDataValidation', 'clearDataValidations'].forEach(function (m) { rg[m] = function () { return rg; }; });
+      rg.getNotes = function () { var out = []; for (var i = 0; i < nr; i++) { var row = []; for (var j = 0; j < nc; j++) row.push(notes[(r + i) + ',' + (c + j)] || ''); out.push(row); } return out; };
+      rg.setNotes = function (m) { m.forEach(function (row, i) { row.forEach(function (x, j) { var k = (r + i) + ',' + (c + j); if (x) notes[k] = x; else delete notes[k]; }); }); return rg; };
+      rg.setNote = function (x) { if (x) notes[r + ',' + c] = x; else delete notes[r + ',' + c]; return rg; };
+      rg.getNote = function () { return notes[r + ',' + c] || ''; };
       rg.merge = function () { sh.merges.push([r, c, nr, nc]); return rg; };
       rg.getMergedRanges = function () {
         return sh.merges.filter(function (m) { return m[1] === c && m[0] >= r && m[0] < r + nr; })
@@ -414,6 +422,26 @@ ctx.menuRecalc();
 assert.strictEqual(compute().totals.fc[18], compute2.totals.fc[18]);
 console.log('  ok  月初処理のあとの再計算で値が変わらない（差分取り込みが誤検出しない）');
 
+// ---- セルのメモ：「メモ」シートに記録し、レイアウトの作り直し・月初処理のあとも正しいセルに戻す
+var noteBase = compute();
+var rentR = findKey('item:I040');
+gs.getRange(rentR, MC + 3).setNote('家賃改定の交渉中');          // 今月+2か月のセル
+gs.getRange(rentR, 5).setNote('本社オフィス');                     // 項目名（E列）
+gs.getRange(findKey('item:I050'), MC + 4).setNote('消すメモ');
+ctx.menuRecalc();
+function noteRows() { var sh = sheets['メモ']; return sh ? sh.getDataRange().getValues().slice(1) : []; }
+assert.strictEqual(noteRows().length, 3);
+assert.ok(noteRows().some(function (r) { return r[0] === 'item:I040' && r[2] === noteBase.months[3] && r[3] === '家賃改定の交渉中' && r[1] === 'オフィス家賃'; }));
+assert.ok(noteRows().some(function (r) { return r[0] === 'item:I040' && r[2] === 'E列' && r[3] === '本社オフィス'; }));
+ctx.menuRebuild();                                                  // 行ごと作り直してもメモは戻る
+assert.strictEqual(gs.getRange(findKey('item:I040'), MC + 3).getNote(), '家賃改定の交渉中');
+assert.strictEqual(gs.getRange(findKey('item:I040'), 5).getNote(), '本社オフィス');
+gs.getRange(findKey('item:I050'), MC + 4).setNote('');             // シミュレーター上で消すと記録からも消える
+ctx.menuRecalc();
+assert.strictEqual(noteRows().length, 2);
+assert.strictEqual(gs.getRange(findKey('item:I050'), MC + 4).getNote(), '');
+console.log('  ok  セルのメモ：「メモ」シートに記録。レイアウトを作り直しても戻り、消すと記録からも消える');
+
 // ---- メニュー「月初処理」：確認・入力はスクリプト側の画面（ui.alert / ui.prompt）。HTMLダイアログ（google.script.run）は使わない
 function fakeUi(script) {
   var log = [];
@@ -440,6 +468,9 @@ assert.ok(f2.log.some(function (m) { return /数値として読めませんで�
 assert.strictEqual(R5.rows.filter(function (r) { return r.key === 'K01'; })[0].values[0], 123000);
 assert.strictEqual(R5.rows.filter(function (r) { return r.key === 'K02'; })[0].values[0], 400000); // 空欄＝処理前の値のまま
 assert.ok(/月初処理が完了しました/.test(f2.log[f2.log.length - 1]));
+assert.strictEqual(gs.getRange(findKey('item:I040'), MC + 2).getNote(), '家賃改定の交渉中'); // 月初処理で1列左へ（同じ年月について行く）
+assert.strictEqual(gs.getRange(findKey('item:I040'), MC + 3).getNote(), '');
+assert.strictEqual(gs.getRange(findKey('item:I040'), 5).getNote(), '本社オフィス');
 assert.ok(!/google\.script\.run\(/.test(require('fs').readFileSync(require('path').join(src, 'Code.js'), 'utf8')));
 console.log('  ok  メニュー「月初処理」：確認→口座ごとの残高入力（数値以外は聞き直し、空欄は処理前の値）→最終確認→実行。いいえ／キャンセルなら何も変えない');
 console.log('\nall passed');

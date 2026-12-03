@@ -230,6 +230,7 @@ function recalc_() {
   var ss = SpreadsheetApp.getActive();
   pinBaseMonth_(ss);
   captureGridEdits_(ss);
+  captureNotes_(ss);
   var R = CFEngine.compute(loadData_(ss));
   var props = PropertiesService.getDocumentProperties();
   props.setProperty('displayUnit', String(R.params.displayUnit));
@@ -513,6 +514,7 @@ function renderGrid_(ss, R) {
   }
   sh.getRange(1, F, 1, M).setHorizontalAlignment('center').setVerticalAlignment('bottom'); // 決算月の印：横中央・下揃え
   ensureLogo_(sh);
+  restoreNotes_(ss, sh, data.map(function (v) { return String(v[GRID.KEY_COL - 1] || ''); }), R.months, W);
   return { sumRow: sumRow, secInfo: secInfo };
 }
 
@@ -993,6 +995,104 @@ function logMonthStart_(ss, user, from, to, nFreeze, nOver) {
   var r = sh.getLastRow() + 1;
   ensureSize_(sh, r, 6);
   sh.getRange(r, 1, 1, 6).setValues([[new Date(), user, '月初処理', from + ' → ' + to, '実績確定 ' + nFreeze + ' 行', '最終月の上書き ' + nOver + ' 行']]);
+}
+
+// ================================================================ セルのメモ（月初処理・レイアウトの作り直し後も残す）
+/*
+ * シミュレーターのセルに付けた「メモ」（右クリック → メモを挿入）を、「行の項目 × 年月」で「メモ」シートに記録し、
+ * 描画のたびに正しいセルへ付け直す。月初処理で表が1か月ずれても、メモはその年月の列について行く。
+ *   ・記録の単位：月のセル＝項目キー × 年月（YYYY-MM）、それ以外の列＝項目キー × 列（例：E列）
+ *   ・シミュレーター上でメモを消すと、記録からも消える
+ *   ・表示期間から外れた月のメモや、行が消えた項目のメモは記録に残り、再び表示されたときに戻る
+ *   ・「コメント」（スレッド形式）はスクリプトから扱えないため対象外
+ */
+var NOTE_SHEET = 'メモ';
+var NOTE_HEADER = ['行キー', '項目', '年月・列', 'メモ', '更新日時'];
+
+function noteSlot_(c, months) {
+  var F = GRID.FIRST_MONTH_COL;
+  if (c >= F && c < F + months.length) return months[c - F];
+  return colLetter_(c) + '列';
+}
+
+function readNoteStore_(ss) {
+  var sh = ss.getSheetByName(NOTE_SHEET);
+  var store = {};
+  if (!sh || sh.getLastRow() < 2) return store;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues().forEach(function (r) {
+    var key = String(r[0]).trim(), slot = String(r[2]).trim();
+    if (!key || !slot || String(r[3]) === '') return;
+    if (/^\d{4}-\d{1,2}$/.test(slot) || r[2] instanceof Date) slot = CFEngine.normalizeYm(r[2]) || slot;
+    store[key + '|' + slot] = { key: key, label: String(r[1]), slot: slot, note: String(r[3]), at: r[4] };
+  });
+  return store;
+}
+
+function writeNoteStore_(ss, store) {
+  var sh = ss.getSheetByName(NOTE_SHEET);
+  var list = Object.keys(store).map(function (k) { return store[k]; });
+  if (!sh) {
+    if (!list.length) return;
+    sh = ss.insertSheet(NOTE_SHEET);
+    protectWarningOnly_(sh, 'シミュレーターのセルのメモの記録（自動）。メモの追加・修正はシミュレーター上で行ってください');
+  }
+  list.sort(function (a, b) { return a.key < b.key ? -1 : a.key > b.key ? 1 : (a.slot < b.slot ? -1 : a.slot > b.slot ? 1 : 0); });
+  var data = [NOTE_HEADER].concat(list.map(function (x) { return [x.key, x.label, x.slot, x.note, x.at || '']; }));
+  sh.clearContents();
+  ensureSize_(sh, data.length + 1, 5);
+  sh.getRange(1, 1, data.length, 5).setNumberFormat('@');
+  sh.getRange(2, 5, Math.max(1, data.length - 1), 1).setNumberFormat('yyyy-mm-dd hh:mm');
+  sh.getRange(1, 1, data.length, 5).setValues(data);
+  sh.getRange(1, 1, 1, 5).setFontWeight('bold');
+  sh.setFrozenRows(1);
+}
+
+/** 再計算の直前：シミュレーター上のメモを読み取り、記録を更新する（描画で行を作り直す前に呼ぶ） */
+function captureNotes_(ss) {
+  var sh = ss.getSheetByName(SHEET.GRID);
+  if (!sh) return;
+  var n = sh.getLastRow(), W = GRID.FIRST_MONTH_COL - 1 + CFEngine.WINDOW;
+  if (n <= GRID.HEADER_ROWS) return;
+  var months = sh.getRange(2, GRID.FIRST_MONTH_COL, 1, CFEngine.WINDOW).getDisplayValues()[0].map(function (x) { return CFEngine.normalizeYm(x); });
+  if (months.some(function (m) { return !m; })) return; // 見出しが読めないときは何もしない（記録を消さない）
+  var notes = sh.getRange(1, 1, n, W).getNotes();
+  var vals = sh.getRange(1, 1, n, 5).getDisplayValues();
+  var keys = sh.getRange(1, GRID.KEY_COL, n, 1).getDisplayValues();
+  var store = readNoteStore_(ss), changed = false, now = new Date();
+  for (var r = GRID.HEADER_ROWS; r < n; r++) {
+    var key = String(keys[r][0]).trim();
+    if (!key) continue;
+    var label = String(vals[r][4] || vals[r][3] || vals[r][2]).trim();
+    for (var c = 2; c <= W; c++) {
+      if (c === GRID.KEY_COL) continue;
+      var id = key + '|' + noteSlot_(c, months), note = String(notes[r][c - 1] || '');
+      var old = store[id];
+      if (note) {
+        if (!old || old.note !== note) { store[id] = { key: key, label: label, slot: noteSlot_(c, months), note: note, at: now }; changed = true; }
+      } else if (old) { delete store[id]; changed = true; }
+    }
+  }
+  if (changed) writeNoteStore_(ss, store);
+}
+
+/** 描画の直後：記録しているメモを、今の行・列の位置に付け直す（キーのない行は今のメモのまま） */
+function restoreNotes_(ss, sh, keys, months, W) {
+  var store = readNoteStore_(ss), n = keys.length;
+  var cur = sh.getRange(1, 1, n, W).getNotes(), grid = [], diff = false;
+  for (var r = 0; r < n; r++) {
+    var row = [];
+    for (var c = 1; c <= W; c++) {
+      var v = cur[r][c - 1] || '';
+      if (keys[r] && c !== GRID.KEY_COL && c > 1) {
+        var x = store[keys[r] + '|' + noteSlot_(c, months)];
+        v = x ? x.note : '';
+      }
+      if (v !== (cur[r][c - 1] || '')) diff = true;
+      row.push(v);
+    }
+    grid.push(row);
+  }
+  if (diff) sh.getRange(1, 1, n, W).setNotes(grid);
 }
 
 // ================================================================ シミュレーター上の直接入力
