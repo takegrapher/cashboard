@@ -85,13 +85,14 @@ function makeSheet(name) {
   };
   return sh;
 }
-var sheets = {};
+var sheets = {}, activeSheet = null;
 var ss = {
   getSheetByName: function (n) { return sheets[n] || null; },
   insertSheet: function (n) { sheets[n] = makeSheet(n); return sheets[n]; },
   getSpreadsheetTimeZone: function () { return 'Asia/Tokyo'; },
   toast: function (msg) { toasts.push(msg); }, getSheets: function () { return Object.keys(sheets).map(function (k) { return sheets[k]; }); },
-  deleteSheet: function (sh) { delete sheets[sh.getName()]; }, setActiveSheet: function () {}
+  deleteSheet: function (sh) { delete sheets[sh.getName()]; }, setActiveSheet: function (sh) { activeSheet = sh; },
+  getActiveSheet: function () { return activeSheet; }
 };
 var toasts = [], props = {}, triggers = [];
 var ctx = {
@@ -428,7 +429,9 @@ var rentR = findKey('item:I040');
 gs.getRange(rentR, MC + 3).setNote('家賃改定の交渉中');          // 今月+2か月のセル
 gs.getRange(rentR, 5).setNote('本社オフィス');                     // 項目名（E列）
 gs.getRange(findKey('item:I050'), MC + 4).setNote('消すメモ');
+activeSheet = gs;
 ctx.menuRecalc();
+assert.strictEqual(activeSheet, gs);                                     // メモシートを作っても画面は移らない
 function noteRows() { var sh = sheets['メモ']; return sh ? sh.getDataRange().getValues().slice(1) : []; }
 assert.strictEqual(noteRows().length, 3);
 assert.ok(noteRows().some(function (r) { return r[0] === 'item:I040' && r[2] === noteBase.months[3] && r[3] === '家賃改定の交渉中' && r[1] === 'オフィス家賃'; }));

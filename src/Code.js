@@ -1033,7 +1033,9 @@ function writeNoteStore_(ss, store) {
   var list = Object.keys(store).map(function (k) { return store[k]; });
   if (!sh) {
     if (!list.length) return;
-    sh = ss.insertSheet(NOTE_SHEET);
+    var active = ss.getActiveSheet();               // 新しいシートを作ると画面がそちらに移るので、元に戻す
+    sh = ss.insertSheet(NOTE_SHEET, ss.getSheets().length);
+    if (active) ss.setActiveSheet(active);
     protectWarningOnly_(sh, 'シミュレーターのセルのメモの記録（自動）。メモの追加・修正はシミュレーター上で行ってください');
   }
   list.sort(function (a, b) { return a.key < b.key ? -1 : a.key > b.key ? 1 : (a.slot < b.slot ? -1 : a.slot > b.slot ? 1 : 0); });
