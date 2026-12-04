@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>cashboard 利用ガイド</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap">
+<style>
+/* VOICE work: 社内向けの導入・操作マニュアル。結論（何ができて、毎月何をするか）を先に
+   IDEA 製品に同梱される取扱説明書：ロゴ、全体の流れ図、画面の各部の名前、手順、注意事項
+   PICTURE 入力→再計算→表示→月初処理 の流れ図と、シミュレーター画面の縮図（実際の色分け）
+   COLOUR 白地・墨・ロゴの赤 #d0202a を要所だけ、シートの帯色（橙・灰・緑・青・桃）は縮図の中だけ
+   TYPE Noto Sans JP 900 見出し + Noto Sans JP 本文
+   LAYOUT 1画面目：左にロゴと要約、右に流れ図／以降は全幅の帯ごとに節。720px以下で縦積み */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#151515,#ececea);--sub:light-dark(#55534f,#a9a7a2);--line:light-dark(#d9d7d2,#34332f);--panel:light-dark(#f3f2ef,#1c1b1a);--red:light-dark(#d0202a,#ff5a5f);--redbg:light-dark(#fdeceb,#3a1617);--logo:light-dark(#ffffff,#f4f4f2)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1160px;margin:0 auto}
+h1{font-weight:900;font-size:clamp(32px,4.4vw,48px);line-height:1.1;letter-spacing:-.02em;margin:.3em 0 .35em;text-wrap:balance}
+h2{font-weight:900;font-size:clamp(24px,2.8vw,32px);line-height:1.2;margin:0 0 .5em;text-wrap:balance}
+h3{font-size:18px;font-weight:700;margin:1.6em 0 .4em}
+p{margin:.4em 0 .9em;max-width:70ch}
+a{color:var(--red)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.lede{font-size:18px;color:var(--sub);max-width:60ch}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
+.logo{display:inline-block;background:var(--logo);border-radius:10px;padding:8px 12px}
+.logo img{display:block;height:44px;width:auto;max-width:100%}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+.keys div{border-top:3px solid var(--ink);padding-top:6px}
+.keys b{display:block;font-size:26px;font-weight:900;line-height:1.2}
+.keys span{font-size:13px;color:var(--sub)}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:var(--panel);border-radius:14px;padding:22px 18px 18px;position:relative}
+.st{position:relative;padding:0 10px}
+.st:not(:last-child)::after{content:"";position:absolute;right:-7px;top:30px;border:7px solid transparent;border-left:10px solid var(--ink)}
+.st .ic{height:64px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;color:#151515;margin-bottom:10px;text-align:center;line-height:1.25;padding:4px}
+.st h4{margin:0 0 4px;font-size:15px}
+.st p{font-size:13.5px;line-height:1.6;margin:0;color:var(--sub)}
+.loop{grid-column:1/-1;margin-top:16px;border-top:2px dashed var(--line);padding-top:10px;font-size:14px;color:var(--sub)}
+.loop b{color:var(--red)}
+.nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-block:1px solid var(--line)}
+.nav .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);overflow-x:auto}
+.nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:6px 12px;border-radius:99px}
+.nav a:hover,.nav a:focus-visible{background:var(--panel);outline:none}
+.alt{background:var(--panel)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+ol.steps>li{counter-increment:s;position:relative;padding:0 0 18px 48px;border-left:2px solid var(--line);margin-left:16px}
+ol.steps>li:last-child{border-left-color:transparent}
+ol.steps>li::before{content:counter(s);position:absolute;left:-17px;top:-2px;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:900;display:flex;align-items:center;justify-content:center}
+ol.steps>li b{display:block;font-size:16.5px}
+.note{border-left:4px solid var(--red);background:var(--redbg);padding:10px 14px;border-radius:0 8px 8px 0;margin:14px 0;font-size:15px}
+.note b{color:var(--red)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+td:first-child{font-weight:700;white-space:nowrap}
+.grid{display:grid;grid-template-columns:26px 150px 64px 74px 40px repeat(4,minmax(64px,1fr));font-size:12.5px;border:1px solid #8a8883;background:#fff;color:#151515;min-width:620px}
+.grid div{padding:3px 6px;border-bottom:1px solid #e3e1dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid .r{text-align:right}
+.b{writing-mode:vertical-rl;font-weight:700;display:flex;align-items:center;justify-content:center;border-right:1px solid #8a8883}
+.hd{font-weight:700;background:#fff}
+.past{background:#d9d9d9}.now{background:#eaf1fb}.ovr{background:#fff2cc}.act{background:#d9d9d9}
+.in{color:#0000ff}.neg{color:#d0202a}
+.maj{font-weight:700}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:8px 20px;margin-top:16px;font-size:14.5px}
+.legend span{display:inline-block;width:18px;height:14px;border:1px solid #8a8883;vertical-align:-2px;margin-right:8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg)}
+.card h3{margin:0 0 6px;font-size:16.5px}
+.card p{font-size:14.5px;margin:0}
+.month{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;counter-reset:m}
+.month div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px}
+.month div b{display:block;font-size:15.5px;margin-bottom:4px}
+.month div b::before{counter-increment:m;content:counter(m) "　";color:var(--red);font-weight:900}
+.month p{font-size:14px;margin:0;color:var(--sub)}
+.shift{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:14px 0 4px;font-size:13px}
+.shift i{font-style:normal;border:1px solid #8a8883;background:#fff;color:#151515;padding:3px 8px;border-radius:4px;white-space:nowrap}
+.shift .x{background:#d9d9d9}.shift .n{background:#eaf1fb}.shift .add{background:#fff2cc;border-style:dashed}
+.foot{font-size:13.5px;color:var(--sub)}
+details{border-top:1px solid var(--line);padding:8px 0}
+summary{cursor:pointer;font-weight:700;padding:4px 0}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}.month{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.flow{grid-template-columns:minmax(0,1fr);row-gap:22px}.st:not(:last-child)::after{right:auto;left:50%;top:auto;bottom:-20px;border:7px solid transparent;border-top:10px solid var(--ink)}.month{grid-template-columns:minmax(0,1fr)}.keys b{font-size:21px}table{font-size:13.5px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;white-space:normal}.stack td::before{content:attr(data-l);display:block;font-size:12.5px;color:var(--sub);font-weight:400}}
+@media(prefers-reduced-motion:no-preference){.st .ic{transition:transform .2s}.st:hover .ic{transform:translateY(-3px)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band">
+<div class="wrap hero">
+ <div>
+  <span class="logo"><img src="logo.jpg" alt="cashboard"></span>
+  <h1>cashboard 利用ガイド</h1>
+  <p class="lede">先月・今月・その先17か月の入出金をGoogleスプレッドシート1枚で管理し、正味フリーキャッシュとランウェイを毎月更新するための資料です。日々は「入力して再計算」、月が替わったら「月初処理」。この2つを覚えれば運用できます。</p>
+  <div class="keys">
+   <div><b>19か月</b><span>先月＋今月＋17か月</span></div>
+   <div><b>1ファイル</b><span>画面もデータも同じスプレッドシート</span></div>
+   <div><b>月1回</b><span>月初処理で1か月進める</span></div>
+  </div>
+ </div>
+ <div class="flow" role="img" aria-label="入力、再計算、表示、月初処理の流れ">
+  <div class="st"><div class="ic" style="background:#a4c2f4">入力</div><h4>セル・DBシート</h4><p>シミュレーターの月のセルに直接、または項目・明細シートに入力</p></div>
+  <div class="st"><div class="ic" style="background:#ffd966">再計算</div><h4>ロゴ／メニュー／約1分後</h4><p>入力はすぐには反映されず、再計算でまとめて取り込む</p></div>
+  <div class="st"><div class="ic" style="background:#b6d7a8">表示</div><h4>シミュレーター・ダッシュボード</h4><p>集計・正味FC・ランウェイ・グラフが更新される</p></div>
+  <div class="st"><div class="ic" style="background:#ea9999">月初処理</div><h4>毎月1回、月が替わったら</h4><p>今月を実績に確定し、残高を入れて1か月進める</p></div>
+  <div class="loop">日々は <b>入力 → 再計算 → 表示</b> の繰り返し。月が替わったら <b>月初処理</b> を1回実行して、次の月へ進みます。</div>
+ </div>
+</div>
+</section>
+
+<nav class="nav"><div class="scroll">
+ <a href="#setup">導入方法</a><a href="#screen">画面の見方</a><a href="#daily">日々の使い方</a><a href="#monthly">月初処理</a><a href="#spec">知っておくべき仕様</a><a href="#trouble">困ったとき</a>
+</div></nav>
+
+<section class="band" id="setup">
+<div class="wrap">
+ <h2>導入方法：新しいスプレッドシートに貼り付けて、初期設定を1回実行する</h2>
+ <p>所要時間は10分ほどです。コードはGitHubの <a href="https://github.com/takegrapher/cashboard">takegrapher/cashboard</a> にあります。</p>
+ <div class="two">
+  <ol class="steps">
+   <li><b>新しいスプレッドシートを作る</b>Googleドライブで作成します。名前は任意（例：cashboard）。</li>
+   <li><b>Apps Scriptを開く</b>メニューの「拡張機能 → Apps Script」。</li>
+   <li><b>コードを貼り付ける</b>最初からある <code>コード.gs</code> の中身を消し、<code>src/</code> の5ファイルを Engine → Schema → Sample → Logo → Code の順につなげて貼り付けます（ファイルを5つに分けても動きます）。</li>
+   <li><b>タイムゾーンを合わせる</b>⚙ プロジェクトの設定で「appsscript.json をエディタで表示」をオンにし、<code>src/appsscript.json</code> の内容に置き換えます（Asia/Tokyo）。</li>
+   <li><b>保存して再読み込み</b>Ctrl+S で保存し、スプレッドシートのタブを再読み込みします。メニューに「cashboard」が出ます。</li>
+   <li><b>初期設定を実行</b>「cashboard → 初期設定（シート作成・トリガー登録）」を実行し、権限を承認します。サンプルデータ入りで全シートができます。</li>
+   <li><b>共有する</b>経営者・経理は「編集者」、見るだけの人は「閲覧者」で共有します。</li>
+  </ol>
+  <div>
+   <div class="note"><b>初期設定を実行した人の権限で</b>、編集の記録と1分ごとの自動再計算が動きます。退職などでその人のアカウントが使えなくなる場合は、別の管理者が初期設定をやり直してください（「いいえ」を選べばデータは残ります）。</div>
+   <div class="note"><b>初期設定を2回目以降に実行するとき</b>は「入力シートにデータがあります」と聞かれます。「はい」はサンプルデータで作り直す（既存データは消える）、「いいえ」はデータを残してシートの体裁とトリガーだけ整える、です。迷ったら「いいえ」。</div>
+   <h3>別のGoogle Workspaceへ移すとき</h3>
+   <p>コードだけでなく、スプレッドシートごと「ファイル → コピーを作成」で複製します。コピー先で「初期設定」を「いいえ」で実行し（トリガーはコピーされないため）、続けて「レイアウトを作り直す」を実行します。元のファイルは閲覧専用にするか削除して、二重更新を防ぎます。</p>
+   <h3>サンプルデータについて</h3>
+   <p>初期設定直後の科目・項目・明細はサンプルです。自社のデータに置き換えてから使います。</p>
+  </div>
+ </div>
+</div>
+</section>
+
+<section class="band alt" id="screen">
+<div class="wrap">
+ <h2>画面の見方：行が項目、列が月。色と文字色で値の出どころがわかる</h2>
+ <p>「シミュレーター」シートが日々使う画面です。左から、セクションの帯（B列）、大分類・中分類・明細（C〜E列）、構成比（I）、今月以降の合計（J）、計上✔／✗（K）、そしてM列（先月）〜AE列（17か月先）の19か月が並びます。</p>
+ <div class="scroll" role="img" aria-label="シミュレーターシートの縮図">
+  <div class="grid">
+   <div class="hd"></div><div class="hd">C1：ロゴ（クリックで再計算）</div><div class="hd r">構成比</div><div class="hd r">合計</div><div class="hd">計上</div><div class="hd r past">2026年11月</div><div class="hd r now">2026年12月</div><div class="hd r">2027年1月</div><div class="hd r neg">▼決算月▼</div>
+   <div class="b" style="background:#ff9900;grid-row:span 3">集計</div><div class="maj">正味フリーキャッシュ</div><div></div><div></div><div></div><div class="r past">60,000</div><div class="r now">59,021</div><div class="r">57,876</div><div class="r">57,593</div>
+   <div>burn rate</div><div></div><div></div><div></div><div class="r past"></div><div class="r now">3,949</div><div class="r">4,094</div><div class="r">3,865</div>
+   <div class="maj">ランウェイ（月）</div><div></div><div></div><div></div><div class="r past"></div><div class="r now">14.9</div><div class="r">14.1</div><div class="r">14.9</div>
+   <div class="b" style="background:#999999">残高</div><div class="in">　　GMOあおぞらネット銀行</div><div></div><div></div><div>✔</div><div class="r past in">59,500</div><div class="r now"></div><div class="r"></div><div class="r"></div>
+   <div class="b" style="background:#a4c2f4;grid-row:span 3">入金</div><div class="maj">売上</div><div class="r">22.3%</div><div class="r">67,900</div><div></div><div class="r past">2,600</div><div class="r now">2,700</div><div class="r">2,800</div><div class="r">2,900</div>
+   <div class="in">　　顧客A 売上</div><div class="r">14.5%</div><div class="r">44,100</div><div>✔</div><div class="r act in">1,500</div><div class="r ovr in">1,600</div><div class="r in">1,700</div><div class="r in">1,800</div>
+   <div class="in">　　新規案件D（見込み）</div><div></div><div class="r">5,600</div><div>✗</div><div class="r past"></div><div class="r now in">0</div><div class="r in">0</div><div class="r in">400</div>
+   <div class="b" style="background:#ea9999;grid-row:span 3">出金</div><div class="maj">固定費用</div><div class="r">87.4%</div><div class="r">73,073</div><div></div><div class="r past">2,567</div><div class="r now">3,052</div><div class="r">2,824</div><div class="r">2,568</div>
+   <div class="in">　　オフィス家賃</div><div class="r">9.9%</div><div class="r">8,100</div><div>✔</div><div class="r act in">450</div><div class="r now in">450</div><div class="r in">450</div><div class="r in">450</div>
+   <div>　　社会保険料（自動）</div><div class="r">16.8%</div><div class="r">13,755</div><div>✔</div><div class="r past">0</div><div class="r now">480</div><div class="r">660</div><div class="r">480</div>
+  </div>
+ </div>
+ <p class="foot">縮図の数字は初期設定のサンプルデータ（千円表示）です。</p>
+ <div class="legend">
+  <div><span style="background:#d9d9d9"></span>灰＝実績（先月の列はグレー）</div>
+  <div><span style="background:#ededed"></span>薄灰＝実績＋予定</div>
+  <div><span style="background:#fff2cc"></span>黄＝上書き（セルに直接入力した値）</div>
+  <div><span style="background:#eaf1fb"></span>薄青＝今月の列</div>
+  <div><b style="color:#2b5bff">青文字</b>＝自分で入力する項目の行</div>
+  <div><b>黒文字</b>＝集計・小計・連動・自動計算の行</div>
+  <div><b style="color:var(--red)">赤文字</b>＝マイナス（「-」付き）</div>
+  <div><b style="color:var(--red)">▼決算月▼</b>＝1行目、決算月の列の上</div>
+ </div>
+ <h3>ほかのシート</h3>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>シート</th><th>使い方</th><th>中身</th></tr></thead>
+  <tbody>
+   <tr><td>ダッシュボード</td><td>見る</td><td>B1のプルダウンで全体・入金・出金を切り替え。A列のチェックでグラフに描く系列を選ぶ（A2は全選択／全解除）</td></tr>
+   <tr><td>科目</td><td>入力</td><td>区分（月初残高／現金同等物／入金／出金）・大分類・中分類・財務区分（営業／出資／融資）</td></tr>
+   <tr><td>項目</td><td>入力</td><td>シミュレーターの1行になる項目。計算種別・金額・周期・開始月・終了月・タグ・有効</td></tr>
+   <tr><td>取引先</td><td>入力</td><td>締め日と入出金サイト（取引先ごと）</td></tr>
+   <tr><td>人件費</td><td>入力</td><td>月給・賞与・社保率・源泉税率・住民税</td></tr>
+   <tr><td>連動ルール</td><td>入力</td><td>項目が増えたら別の項目を自動で作るルール（例：エンジニア1人につき貸与PC）</td></tr>
+   <tr><td>明細</td><td>入力</td><td>実績・予定の取引と、シミュレーター上の上書き。1行1取引</td></tr>
+   <tr><td>パラメータ</td><td>入力</td><td>基準月・決算月・表示単位・自動再計算・税率・前期の消費税額など</td></tr>
+   <tr><td>メモ</td><td>記録（自動）</td><td>シミュレーターのセルに付けたメモの控え。編集はシミュレーター上で</td></tr>
+   <tr><td>CALC_展開結果・変更ログ・スナップショット</td><td>記録（自動）</td><td>計算根拠、直接入力の履歴、保存した計画の版。手で編集しない</td></tr>
+   <tr><td>_表示状態・_グラフ用（非表示）</td><td>内部用</td><td>直接入力の検出とグラフの元データ。触らない</td></tr>
+  </tbody>
+ </table></div>
+</div>
+</section>
+
+<section class="band" id="daily">
+<div class="wrap">
+ <h2>日々の使い方：入力したら再計算。行を増やすときは「項目」シートで</h2>
+ <div class="cards">
+  <div class="card"><h3>金額を直す</h3><p>今月以降の月のセルに金額を入力します（表示単位が千円なら千円で）。再計算後に黄色（上書き）になり、ルールの値より優先されます。セルを空にするとルールの値に戻ります。先月の列は直接入力できません。</p></div>
+  <div class="card"><h3>再計算する</h3><p>C1のロゴをクリック、またはメニュー「cashboard → 再計算」。操作をやめて約1分たつと自動でも反映されます。反映前は2行目に「⏳ 未反映の変更があります」と出ます。</p></div>
+  <div class="card"><h3>項目を増やす</h3><p>「項目」シートに1行追加します（例：<code>I024 / B01 / エンジニア_3 / 人件費 / 開始月 2027-10</code>）。人件費なら「人件費」シートに月給も入れます。連動ルールに合えば、PCやSaaS費用の行も自動で増えます。</p></div>
+  <div class="card"><h3>取引を記録する</h3><p>「明細」シートに項目ID・種別（実績／予定）・発生日・金額（税抜）を入れます。入出金月は取引先の締め日とサイトから自動で決まります。明細ID・登録者・日時は自動で入ります。</p></div>
+  <div class="card"><h3>見込み案件を試算する</h3><p>K列（計上）のチェックを外すと、値は表示したまま合計・消費税・連動・比率の対象から外れます。切り替える前に「スナップショットを保存」しておくと、あとで比べられます。</p></div>
+  <div class="card"><h3>数字の根拠を見る</h3><p>月のセルを選び、メニュー「選択セルの内訳を表示」。どのルールや明細から来た値かがわかります。</p></div>
+  <div class="card"><h3>メモを残す</h3><p>セルを右クリック →「メモを挿入」。メモは項目×年月で記録され、月初処理やレイアウトの作り直しのあとも同じ項目・同じ年月に戻ります。「コメント」は残らないので、残したい内容はメモで。</p></div>
+  <div class="card"><h3>ダッシュボードで見る</h3><p>「ダッシュボード」シートのB1で全体・入金・出金を切り替え、A列のチェックでグラフの系列を選びます。表はシミュレーターを参照する数式なので、再計算すれば最新になります。</p></div>
+ </div>
+ <div class="note"><b>シミュレーターに行を直接挿入しないでください。</b>次の再計算でレイアウトが自動で元に戻り、挿入した行の内容は残りません。行を増やすのは「項目」シートで。</div>
+</div>
+</section>
+
+<section class="band alt" id="monthly">
+<div class="wrap">
+ <h2>月初処理：月が替わったら1回。今月を確定し、残高を入れて1か月進める</h2>
+ <p>表はカレンダーの月が変わっても勝手には進みません（パラメータ「基準月」で固定）。月が替わったのに未実施だと、2行目に「⚠ 月初処理が未実施です」と出ます。メニュー「cashboard → 月初処理（1か月進める）…」を実行すると、確認と入力の画面が順に出ます。</p>
+ <div class="month">
+  <div><b>今月を実績に確定</b><p>処理前の今月（N列）の値を、その月の「実績」として明細シートに記録します。</p></div>
+  <div><b>月初残高を入力</b><p>口座ごとに、今の時点の実際の残高を円で入力します。空欄なら処理前の値のまま。見込み額も表示されます。</p></div>
+  <div><b>1か月進める</b><p>基準月が＋1か月。M2〜AE2の年月がすべて1か月進み、処理前のN列の値がM列（先月）に入ります。</p></div>
+  <div><b>新しい最終月を推計</b><p>AE列は各項目のルール（固定額・人件費・連動・比率）で自動推計。直したい行は処理後にセルへ直接入力（上書き）。</p></div>
+ </div>
+ <div class="shift" aria-label="月初処理で列がずれる様子">
+  <span>処理前：</span><i class="x">11月 先月</i><i class="n">12月 今月</i><i>1月</i><i>…</i><i>2028年5月</i>
+  <span>　→　処理後：</span><i class="x">12月 先月（実績）</i><i class="n">1月 今月</i><i>…</i><i>2028年5月</i><i class="add">2028年6月 新規</i>
+ </div>
+ <div class="note"><b>元に戻せない処理です。</b>最終確認の画面で入力した残高を確かめてから「はい」を押してください。「いいえ」「キャンセル」なら何も変わりません。</div>
+</div>
+</section>
+
+<section class="band" id="spec">
+<div class="wrap">
+ <h2>知っておくべき仕様：数字がどう決まるか</h2>
+ <div class="two">
+  <div>
+   <h3>セルの値が決まる順番</h3>
+   <div class="scroll"><table>
+    <thead><tr><th>列</th><th>値</th></tr></thead>
+    <tbody>
+     <tr><td>先月</td><td>実績の明細だけ（自動計算の行は実績から計算）</td></tr>
+     <tr><td>今月以降</td><td>上書き ＞ 実績＋予定の明細 ＞ ルールの値＋予定の明細。その月に実績が1件でもあれば、ルールの値は実績に置き換わる</td></tr>
+    </tbody>
+   </table></div>
+   <h3>集計の定義</h3>
+   <div class="scroll"><table class="stack">
+    <thead><tr><th>集計</th><th>定義</th></tr></thead>
+    <tbody>
+     <tr><td>月初残高</td><td>今月初（＝先月末）の実際の残高。先月の列に表示。先月の入出金はこの残高に反映済みとして積み上げない</td></tr>
+     <tr><td>正味フリーキャッシュ</td><td>月初残高＋今月からの入金累計−出金累計＋現金同等物</td></tr>
+     <tr><td>出資除く／出資・融資除く</td><td>表示期間内の出資（と融資）の累計を差し引いた値</td></tr>
+     <tr><td>burn rate</td><td>今月以降の出金の加重平均（当月1.0、1か月遡るごとに0.1減、最大10か月）</td></tr>
+     <tr><td>ランウェイ</td><td>正味フリーキャッシュ ÷ burn rate（か月）</td></tr>
+     <tr><td>合計・構成比</td><td>計上✔の行だけ。計上✗の行は表示されても合計に入らない</td></tr>
+    </tbody>
+   </table></div>
+  </div>
+  <div>
+   <h3>計算種別</h3>
+   <div class="scroll"><table class="stack">
+    <thead><tr><th>種別</th><th>動き</th></tr></thead>
+    <tbody>
+     <tr><td>明細</td><td>明細シートの金額だけで決まる（請求ごとの売上など）</td></tr>
+     <tr><td>固定額</td><td>金額×周期（毎月／指定月／一括）。開始月・終了月の間だけ。取引先があればサイト分ずらす</td></tr>
+     <tr><td>人件費</td><td>手取りを支給月、社保を翌月、源泉・住民税を翌月（納期特例なら1月・7月／6月・12月）に計上。賞与月は賞与込み</td></tr>
+     <tr><td>比率</td><td>対象（#タグ・科目ID・項目ID）の同じ月の値×比率（決済手数料など）。対象は計上✔の行だけ</td></tr>
+     <tr><td>連動ルール</td><td>条件に合う項目ごとに行を自動生成（開始月に1回／毎月／終了月）</td></tr>
+    </tbody>
+   </table></div>
+   <h3>消費税（原則課税）</h3>
+   <p>金額はすべて税抜で入力します。税区分に応じて仮受・仮払の消費税行が自動で計上され、決算月から課税期間を決めて中間納付（前期の年税額で回数を自動判定）と確定申告の納付が出ます。前期の情報はパラメータで入力します。消費税を使わない場合は、全項目を「対象外」、前期の税額と中間納付回数を0にします。</p>
+  </div>
+ </div>
+ <h3>簡略化している点</h3>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>対象</th><th>簡略化の内容</th></tr></thead>
+  <tbody>
+   <tr><td>源泉所得税</td><td>税額表ではなく「(額面−本人社保)×率」の簡易計算</td></tr>
+   <tr><td>社会保険料</td><td>「額面×率」。標準報酬月額の等級・上限は考慮しない。雇用保険・労働保険は対象外（必要なら固定額の項目で）</td></tr>
+   <tr><td>消費税の端数</td><td>100円未満切り捨て。中間納付11回のときの初回の納期は簡略化</td></tr>
+   <tr><td>比率項目</td><td>1段だけ（比率項目を別の比率項目の対象にはできない）</td></tr>
+   <tr><td>人件費の上書き</td><td>手取りの行を上書きしても、社保・源泉の行は人件費シートの値のまま</td></tr>
+   <tr><td>期間の単位</td><td>月単位。日ごとの資金繰りは扱わない</td></tr>
+  </tbody>
+ </table></div>
+</div>
+</section>
+
+<section class="band alt" id="trouble">
+<div class="wrap">
+ <h2>困ったとき</h2>
+ <div class="two">
+  <div>
+   <details open><summary>入力したのに集計が変わらない</summary><p>再計算がまだです。ロゴをクリックするか、約1分待ってください。パラメータ「自動再計算」が「しない」なら、ロゴかメニューで実行します。</p></details>
+   <details><summary>「⚠ 警告 n 件」と出ている</summary><p>メニュー「警告を表示」で内容を確認します。多くは、科目IDや取引先IDの入力漏れ、比率の対象がすべて計上✗、などです。</p></details>
+   <details><summary>結合や罫線、チェックボックスの位置がずれた</summary><p>メニュー「レイアウトを作り直す」を実行します。手作業で行を挿入した場合も、次の再計算で自動的に元に戻ります。</p></details>
+   <details><summary>表の月が進まない</summary><p>仕様です。月が替わったら「月初処理」を実行してください。</p></details>
+  </div>
+  <div>
+   <details open><summary>ボタンやダイアログで PERMISSION_DENIED が出る</summary><p>ブラウザで複数のGoogleアカウントにログインしていると起きることがあります。cashboardの操作はメニューと確認画面で完結するようにしてありますが、エラーが続く場合はシークレットウィンドウなど、1つのアカウントだけでログインした状態で試してください。</p></details>
+   <details><summary>「認証が必要です」と出た</summary><p>コードを更新したあとなどに出ます。OKを押し、自分のアカウントで「許可」まで進めてください。</p></details>
+   <details><summary>触ってはいけないシートは？</summary><p>CALC_展開結果・_表示状態・_グラフ用・メモ・変更ログ・スナップショットは自動で書き換わります。手で編集しないでください。</p></details>
+   <details><summary>コードを更新したい</summary><p>Apps Scriptエディタでコードを全部置き換えて保存し、シートを再読み込みしてから再計算します。データ（入力シート）はそのまま残ります。</p></details>
+  </div>
+ </div>
+ <p class="foot">この資料は2026年12月時点の cashboard（GitHub takegrapher/cashboard の README と実装）にもとづいています。</p>
+</div>
+</section>
+
+</body>
+</html>

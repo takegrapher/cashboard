@@ -119,10 +119,11 @@ var ctx = {
   HtmlService: { createHtmlOutput: function (h) { var o = { html: h }; o.setWidth = function () { return o; }; o.setHeight = function () { return o; }; return o; } }
 };
 vm.createContext(ctx);
-['Engine.js', 'Schema.js', 'Sample.js', 'Logo.js', 'Code.js'].forEach(function (f) {
+var HAS_MIGRATE = fs.existsSync(path.join(src, 'Migrate.js')); // 移植スクリプトは GitHub に保存しないので、ない環境もある
+['Engine.js', 'Schema.js', 'Sample.js', 'Logo.js', 'Code.js'].concat(HAS_MIGRATE ? ['Migrate.js'] : []).forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(src, f), 'utf8'), ctx, { filename: f });
 });
-console.log('  ok  構文チェック（4ファイル）');
+console.log('  ok  構文チェック（' + (HAS_MIGRATE ? 6 : 5) + 'ファイル）');
 
 // 初期設定 → 再計算
 ctx.setup();
@@ -476,4 +477,76 @@ assert.strictEqual(gs.getRange(findKey('item:I040'), MC + 3).getNote(), '');
 assert.strictEqual(gs.getRange(findKey('item:I040'), 5).getNote(), '本社オフィス');
 assert.ok(!/google\.script\.run\(/.test(require('fs').readFileSync(require('path').join(src, 'Code.js'), 'utf8')));
 console.log('  ok  メニュー「月初処理」：確認→口座ごとの残高入力（数値以外は聞き直し、空欄は処理前の値）→最終確認→実行。いいえ／キャンセルなら何も変えない');
+
+// ---- 移植（Migrate.js）：既存シミュレーター形式のシートから入力シートを作る
+if (HAS_MIGRATE) (function () {
+  var W = 30, rows = [];
+  function blank() { var a = []; for (var i = 0; i < W; i++) a.push(''); return a; }
+  function put(r, c, v) { while (rows.length < r) rows.push(blank()); rows[r - 1][c - 1] = v; }
+  function series(r, vals) { vals.forEach(function (v, j) { put(r, 12 + j, v); }); }
+  put(2, 13, 46357);                                        // M2 = 2026-12-01（シリアル値）
+  put(4, 2, '集計'); put(4, 3, '正味フリーキャッシュ（Debtあり、Equityあり）');
+  put(10, 3, '出金合計'); put(12, 3, '入金合計');
+  put(16, 2, '月初残高'); put(16, 3, '現金・預金'); put(17, 4, '銀行預金');
+  put(18, 5, 'SMBC'); put(18, 11, true); put(18, 12, 8000000);
+  put(40, 2, '入金'); put(40, 3, '売上'); put(41, 4, '受託');
+  put(42, 5, '案件A'); put(42, 11, true); series(42, ['', 100, '', '', 500]);
+  put(43, 5, '[new_item]');
+  put(44, 5, '見込み'); put(44, 11, false); series(44, ['', '', 300, 300, 300, 300]);
+  put(50, 3, '融資'); put(51, 4, '長期');
+  var loan = ['', 30000000]; for (var j = 2; j < 19; j++) loan.push(-1666666.67);
+  put(52, 5, '横浜銀行'); put(52, 11, true); series(52, loan);
+  put(60, 2, '出金'); put(60, 3, '固定費用'); put(61, 4, '人件費'); put(62, 4, '法定費');
+  var pay = [493158]; for (j = 1; j < 19; j++) pay.push([1, 7, 13].indexOf(j) >= 0 ? 1232895 : 493158);
+  put(63, 5, 'Tech_平田'); put(63, 11, 1); series(63, pay);
+  var part = ['']; for (j = 1; j < 19; j++) part.push(j <= 13 ? 450000 : '');
+  put(64, 5, '小林'); put(64, 11, 1); series(64, part);
+  var m = vm.runInContext('cfBuildMigration', ctx)(rows, 5);
+  assert.strictEqual(m.base, '2026-12');
+  var items = {}; m.tables['項目'].forEach(function (x) { items[x[2]] = x; });
+  assert.ok(!items['[new_item]']);
+  assert.strictEqual(items['SMBC'][4], 8000000);
+  assert.strictEqual(items['見込み'][14], false);                       // 計上✗はそのまま
+  assert.strictEqual(items['Tech_平田'][3], '固定額');
+  assert.strictEqual(items['Tech_平田'][4], 493158);
+  assert.strictEqual(items['横浜銀行'][4], -1666667);                   // 返済はマイナスの入金のまま
+  assert.strictEqual(items['横浜銀行'][7], '2027-01');                  // 固定額は返済の始まる月から
+  assert.strictEqual(items['小林'][8], '2027-12');                      // 途中で終わる行は終了月つき
+  assert.strictEqual(items['案件A'][3], '明細');
+  assert.ok(m.preview.every(function (p) { return p[14] === '一致'; }));
+  var det = m.tables['明細'];
+  assert.ok(det.some(function (d) { return d[1] === 'R63' && d[2] === '予定' && d[4] === '2026-12' && d[5] === 1232895 - 493158; })); // 賞与月の上乗せ
+  assert.ok(det.some(function (d) { return d[1] === 'R63' && d[2] === '実績' && d[4] === '2026-11' && d[5] === 493158; }));      // 先月＝実績
+  assert.ok(det.some(function (d) { return d[1] === 'R52' && d[4] === '2026-12' && d[5] === 30000000; }));
+  var P = {}; m.tables['パラメータ'].forEach(function (p) { P[p[0]] = p[1]; });
+  assert.ok(P['決算月'] === 5 && P['基準月'] === '2026-12' && P['中間納付回数'] === 0 && P['前期確定消費税年税額'] === 0);
+  assert.ok(m.tables['項目'].every(function (x) { return x[10] === '対象外'; }));
+  console.log('  ok  移植の変換：固定額＋差額の予定、先月＝実績、月初残高、計上✗、[new_item]除外、消費税は対象外・中間納付0');
+
+  // 実行：移植元を openById で読む → 入力シートを置き換え → 再計算 → 突き合わせ
+  var srcSheet = makeSheet('キャッシュフロー');
+  srcSheet.getRange(1, 1, rows.length, W).setValues(rows);
+  ctx.SpreadsheetApp.openById = function (id) {
+    return { getName: function () { return '既存シミュレーター'; }, getSheetByName: function (n) { return n === 'キャッシュフロー' ? srcSheet : null; } };
+  };
+  var pv = ctx.migratePreview();
+  assert.ok(pv.items >= 6 && pv.mismatch === 0);
+  var msg = ctx.migrateRun();
+  assert.ok(/移植が完了しました/.test(msg), msg);
+  var R9 = compute();
+  assert.strictEqual(R9.base, '2026-12');
+  assert.strictEqual(R9.totals.opening[0], 8000000);
+  var rowOf = function (k) { return R9.rows.filter(function (x) { return x.key === k; })[0]; };
+  assert.strictEqual(rowOf('R63').values[1], 1232895);
+  assert.strictEqual(rowOf('R63').values[2], 493158);
+  assert.strictEqual(rowOf('R63').values[0], 493158);
+  assert.strictEqual(rowOf('R52').values[1], 30000000);
+  assert.strictEqual(rowOf('R52').values[5], -1666667);
+  assert.strictEqual(rowOf('R64').values[13], 450000);
+  assert.strictEqual(rowOf('R64').values[14], 0);
+  assert.strictEqual(R9.warnings.length, 0, R9.warnings.join('\n'));
+  assert.ok(R9.rows.filter(function (x) { return x.kind === 'sys'; }).every(function (x) { return x.values.every(function (v) { return v === 0; }); })); // 自動計算行はすべて0
+  assert.ok(sheets['移植プレビュー'] && /突き合わせ/.test(JSON.stringify(sheets['移植プレビュー'].getDataRange().getValues())));
+  console.log('  ok  移植の実行：入力シートを置き換えて再計算。値は移植元どおり、自動計算行は0、警告なし');
+})();
 console.log('\nall passed');
